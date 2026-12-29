@@ -27,7 +27,7 @@ export default function RunScreen() {
       if (!foreground.granted) return;
       const background = await Location.getBackgroundPermissionsAsync();
       if (background.granted) {
-        await Location.startLocationUpdatesAsync(TRACK_TASK, { accuracy: Location.Accuracy.BestForNavigation, distanceInterval: 5, deferredUpdatesDistance: 10, deferredUpdatesInterval: 5000, showsBackgroundLocationIndicator: true, foregroundService: { notificationTitle: 'Day One is tracking your run', notificationBody: 'Keep moving. Your miles are being recorded.', notificationColor: C.lime } });
+        await Location.startLocationUpdatesAsync(TRACK_TASK, { accuracy: Location.Accuracy.BestForNavigation, distanceInterval: 5, showsBackgroundLocationIndicator: true, foregroundService: { notificationTitle: 'Day One is tracking your run', notificationBody: 'Keep moving. Your miles are being recorded.', notificationColor: C.lime } });
         setTrackingMode('background');
       } else {
         watcher.current = await Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, distanceInterval: 5 }, async fix => { await recordLocations([fix]); await refresh(); });
@@ -54,6 +54,12 @@ export default function RunScreen() {
     if (!run) return;
     setBusy(true);
     try {
+      if (!run.pausedAt) {
+        try {
+          const fix = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.BestForNavigation }), new Promise<null>(resolve => setTimeout(() => resolve(null), 10000))]);
+          if (fix) await recordLocations([fix]);
+        } catch { /* Save the run even if a final GPS fix is unavailable. */ }
+      }
       if (await Location.hasStartedLocationUpdatesAsync(TRACK_TASK)) await Location.stopLocationUpdatesAsync(TRACK_TASK);
       watcher.current?.remove(); watcher.current = null; setTrackingMode(null);
       await finishRun(note); setNote(''); await refresh(); router.push('/history');
