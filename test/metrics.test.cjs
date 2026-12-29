@@ -5,7 +5,7 @@ const { mkdtempSync, readFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const output = mkdtempSync(join(tmpdir(), 'runner-metrics-'));
-execFileSync('node_modules/.bin/tsc', ['src/lib/metrics.ts', '--target', 'es2022', '--module', 'commonjs', '--outDir', output, '--skipLibCheck'], { cwd: join(__dirname, '..') });
+execFileSync('node_modules/.bin/tsc', ['--ignoreConfig', 'src/lib/metrics.ts', '--target', 'es2022', '--module', 'commonjs', '--outDir', output, '--skipLibCheck'], { cwd: join(__dirname, '..') });
 const { addPoint, MILE, miles, pace, streaks } = require(join(output, 'metrics.js'));
 const run = (date, distanceMeters = MILE) => ({ startedAt: `${date}T12:00:00`, distanceMeters });
 test('streak starts today or yesterday and counts each day once', () => {

@@ -3,7 +3,7 @@ import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 
-import { addPoint, elapsed, MILE, Run } from './metrics';
+import { addPoint, elapsed, Run } from './metrics';
 export { addPoint, dateKey, elapsed, miles, pace, streaks, MILE } from './metrics';
 export type { Point, Run } from './metrics';
 export const TRACK_TASK = 'runner-track-location';

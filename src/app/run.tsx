@@ -18,12 +18,11 @@ export default function RunScreen() {
   const watcher = useRef<Location.LocationSubscription | null>(null);
   const mounted = useRef(true);
   const refresh = useCallback(async () => { const active = await getActive(); if (mounted.current) { setRun(active); if (active) setSeconds(elapsed(active)); } }, []);
-  useFocusEffect(useCallback(() => { mounted.current = true; refresh(); return () => { mounted.current = false; }; }, [refresh]));
   useEffect(() => { const timer = setInterval(refresh, 1000); return () => clearInterval(timer); }, [refresh]);
-  useEffect(() => { if (run && !trackingMode) void resumeTracking(); if (!run && trackingMode) { watcher.current?.remove(); watcher.current = null; setTrackingMode(null); } }, [!!run]);
-  async function resumeTracking() {
+  const resumeTracking = useCallback(async () => {
     try {
       if (await Location.hasStartedLocationUpdatesAsync(TRACK_TASK)) { setTrackingMode('background'); return; }
+      if (watcher.current) return;
       const foreground = await Location.getForegroundPermissionsAsync();
       if (!foreground.granted) return;
       const background = await Location.getBackgroundPermissionsAsync();
@@ -31,12 +30,12 @@ export default function RunScreen() {
         await Location.startLocationUpdatesAsync(TRACK_TASK, { accuracy: Location.Accuracy.BestForNavigation, distanceInterval: 5, deferredUpdatesDistance: 10, deferredUpdatesInterval: 5000, showsBackgroundLocationIndicator: true, foregroundService: { notificationTitle: 'Day One is tracking your run', notificationBody: 'Keep moving. Your miles are being recorded.', notificationColor: C.lime } });
         setTrackingMode('background');
       } else {
-        watcher.current?.remove();
         watcher.current = await Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, distanceInterval: 5 }, async fix => { await recordLocations([fix]); await refresh(); });
         setTrackingMode('foreground');
       }
     } catch (error) { Alert.alert('Tracking unavailable', error instanceof Error ? error.message : 'Try enabling location in Settings.'); }
-  }
+  }, [refresh]);
+  useFocusEffect(useCallback(() => { mounted.current = true; refresh().then(async () => { if (await getActive() && !watcher.current) await resumeTracking(); }); return () => { mounted.current = false; }; }, [refresh, resumeTracking]));
   async function begin() {
     setBusy(true);
     try {
@@ -46,7 +45,7 @@ export default function RunScreen() {
       try { backgroundGranted = (await Location.requestBackgroundPermissionsAsync()).granted; } catch { /* Expo Go cannot request background access; use foreground GPS. */ }
       if (!backgroundGranted) Alert.alert('Keep Day One open', 'Background location was not granted. Tracking will pause while the app is closed or your phone is locked. Enable Always location to track with the screen off.');
       await Notifications.requestPermissionsAsync();
-      await startRun(); await refresh();
+      await startRun(); await refresh(); await resumeTracking();
     } catch (error) { Alert.alert('Could not start run', error instanceof Error ? error.message : 'Please try again.'); }
     finally { setBusy(false); }
   }

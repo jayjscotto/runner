@@ -25,7 +25,7 @@ export const styles = StyleSheet.create({
   action: { height: 62, borderRadius: 18, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 12 },
   secondary: { backgroundColor: C.panel2, borderWidth: 1, borderColor: C.line },
   actionText: { color: C.bg, fontSize: 16, fontWeight: '900', letterSpacing: .5 },
-  heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'end', marginBottom: 19 },
+  heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 19 },
   title: { color: C.white, fontSize: 26, fontWeight: '900', letterSpacing: -.6, marginTop: 6 },
   stat: { gap: 8 },
   value: { color: C.white, fontSize: 29, fontWeight: '900', letterSpacing: -1 },
