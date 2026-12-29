@@ -52,3 +52,10 @@ export function addPoint(run: Run, point: Point) {
   const crossed = Array.from({ length: Math.floor(total / MILE) - Math.floor(run.distanceMeters / MILE) }, (_, i) => Math.floor(run.distanceMeters / MILE) + i + 1);
   return { run: { ...run, distanceMeters: total, points: [...run.points, point] }, crossed };
 }
+
+export function distanceAtFinish(run: Run, finishedAt: number): Run {
+  return run.points.filter(point => point.timestamp <= finishedAt).reduce<Run>(
+    (current, point) => addPoint(current, point).run,
+    { ...run, distanceMeters: 0, points: [], pausedAt: undefined }
+  );
+}

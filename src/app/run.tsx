@@ -58,7 +58,7 @@ export default function RunScreen() {
       if (!run.pausedAt) {
         try {
           const fix = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.BestForNavigation }), new Promise<null>(resolve => setTimeout(() => resolve(null), 10000))]);
-          if (fix) await recordLocations([fix]);
+          if (fix && fix.timestamp <= finishedAt) await recordLocations([fix]);
         } catch { /* Save the run even if a final GPS fix is unavailable. */ }
       }
       if (await Location.hasStartedLocationUpdatesAsync(TRACK_TASK)) await Location.stopLocationUpdatesAsync(TRACK_TASK);

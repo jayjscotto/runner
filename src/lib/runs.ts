@@ -3,7 +3,7 @@ import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 
-import { addPoint, elapsed, Run } from './metrics';
+import { addPoint, distanceAtFinish, elapsed, Run } from './metrics';
 export { addPoint, dateKey, elapsed, miles, pace, streaks, MILE } from './metrics';
 export type { Point, Run } from './metrics';
 export const TRACK_TASK = 'runner-track-location';
@@ -43,8 +43,9 @@ export function pauseRun(paused: boolean) {
 }
 export function finishRun(note: string, finishedAt: number) {
   return enqueue(async () => {
-  const run = await getActive();
-  if (!run) throw new Error('No run in progress');
+  const active = await getActive();
+  if (!active) throw new Error('No run in progress');
+  const run = distanceAtFinish(active, finishedAt);
   run.elapsedSeconds = elapsed(run, finishedAt);
   run.endedAt = new Date(finishedAt).toISOString(); run.note = note.trim();
   const history = await getHistory();

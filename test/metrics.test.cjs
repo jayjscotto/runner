@@ -6,7 +6,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const output = mkdtempSync(join(tmpdir(), 'runner-metrics-'));
 execFileSync('node_modules/.bin/tsc', ['--ignoreConfig', 'src/lib/metrics.ts', '--target', 'es2022', '--module', 'commonjs', '--outDir', output, '--skipLibCheck'], { cwd: join(__dirname, '..') });
-const { addPoint, elapsed, MILE, miles, pace, streaks } = require(join(output, 'metrics.js'));
+const { addPoint, distanceAtFinish, elapsed, MILE, miles, pace, streaks } = require(join(output, 'metrics.js'));
 const run = (date, distanceMeters = MILE) => ({ startedAt: `${date}T12:00:00`, distanceMeters });
 test('streak starts today or yesterday and counts each day once', () => {
   const days = [run('2026-12-27'), run('2026-12-28'), run('2026-12-28'), run('2026-12-29', 500)];
@@ -41,4 +41,15 @@ test('saved duration uses the finish tap, not the final GPS wait', () => {
   assert.equal(elapsed({ startedAt, pausedMillis: 0 }, finishedAt), 600);
   assert.equal(elapsed({ startedAt, pausedMillis: 60000, pausedAt: finishedAt - 10000 }, finishedAt), 530);
   assert.equal(pace(MILE, 600), '10:00');
+});
+
+test('GPS after the finish tap never changes saved distance', () => {
+  const points = [
+    { latitude: 0, longitude: 0, timestamp: 1000, accuracy: 5 },
+    { latitude: .001, longitude: 0, timestamp: 20000, accuracy: 5 },
+    { latitude: .002, longitude: 0, timestamp: 30000, accuracy: 5 },
+  ];
+  const saved = distanceAtFinish({ points, distanceMeters: 222, pausedMillis: 0 }, 25000);
+  assert.equal(saved.points.length, 2);
+  assert.ok(saved.distanceMeters > 100 && saved.distanceMeters < 120);
 });
