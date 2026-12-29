@@ -1,5 +1,5 @@
 export const MILE = 1609.344;
-export type Point = { latitude: number; longitude: number; timestamp: number; accuracy: number | null };
+export type Point = { latitude: number; longitude: number; timestamp: number; accuracy: number | null; breakAfter?: boolean };
 export type Run = {
   id: string; startedAt: string; endedAt?: string; distanceMeters: number;
   elapsedSeconds: number; pausedAt?: number; pausedMillis: number;
@@ -43,7 +43,7 @@ const haversine = (a: Point, b: Point) => {
 export function addPoint(run: Run, point: Point) {
   if (run.pausedAt || (point.accuracy != null && point.accuracy > 35)) return { run, crossed: [] as number[] };
   const last = run.points[run.points.length - 1];
-  if (!last) return { run: { ...run, points: [point] }, crossed: [] as number[] };
+  if (!last || last.breakAfter) return { run: { ...run, points: [...run.points, point] }, crossed: [] as number[] };
   const deltaSeconds = (point.timestamp - last.timestamp) / 1000;
   if (deltaSeconds <= 0) return { run, crossed: [] as number[] };
   const distance = haversine(last, point);

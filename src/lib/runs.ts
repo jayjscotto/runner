@@ -36,7 +36,7 @@ export function pauseRun(paused: boolean) {
   const run = await getActive();
   if (!run) return null;
   if (paused && !run.pausedAt) run.pausedAt = Date.now();
-  if (!paused && run.pausedAt) { run.pausedMillis += Date.now() - run.pausedAt; run.pausedAt = undefined; }
+  if (!paused && run.pausedAt) { run.pausedMillis += Date.now() - run.pausedAt; run.pausedAt = undefined; if (run.points.length) run.points[run.points.length - 1].breakAfter = true; }
   await AsyncStorage.setItem(ACTIVE_KEY, JSON.stringify(run));
   return run;
   });

@@ -19,7 +19,14 @@ const tokenRequest = async (provider, input) => {
   if (!response.ok) throw new Error(`${provider} token request failed (${response.status})`);
   return params(data, ['access_token', 'refresh_token', 'expires_at', 'expires_in', 'scope']);
 };
-export const gpxForRun = run => `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Day One" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Day One run</name><type>running</type><trkseg>${run.points.map(point => `<trkpt lat="${point.latitude}" lon="${point.longitude}"><time>${new Date(point.timestamp).toISOString()}</time></trkpt>`).join('')}</trkseg></trk></gpx>`;
+export const gpxForRun = run => {
+  const segments = [[]];
+  for (const point of run.points) {
+    segments[segments.length - 1].push(point);
+    if (point.breakAfter) segments.push([]);
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Day One" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Day One run</name><type>running</type>${segments.filter(segment => segment.length).map(segment => `<trkseg>${segment.map(point => `<trkpt lat="${point.latitude}" lon="${point.longitude}"><time>${new Date(point.timestamp).toISOString()}</time></trkpt>`).join('')}</trkseg>`).join('')}</trk></gpx>`;
+};
 
 export function createApp(env = process.env) {
   const publicUrl = env.PUBLIC_URL?.replace(/\/$/, '');

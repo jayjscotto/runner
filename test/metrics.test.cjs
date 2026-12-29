@@ -27,3 +27,10 @@ test('GPS crosses a mile once', () => {
   const result = addPoint(base, { latitude: .0003, longitude: 0, timestamp: 21000, accuracy: 5 });
   assert.deepEqual(result.crossed, [1]);
 });
+
+test('resume starts a new segment without adding paused movement', () => {
+  const base = { points: [{ latitude: 0, longitude: 0, timestamp: 1000, accuracy: 5, breakAfter: true }], distanceMeters: 100 };
+  const next = addPoint(base, { latitude: .01, longitude: 0, timestamp: 200000, accuracy: 5 });
+  assert.equal(next.run.distanceMeters, 100);
+  assert.equal(next.run.points.length, 2);
+});

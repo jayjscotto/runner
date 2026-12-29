@@ -36,3 +36,12 @@ test('GPX never shares journal text and preserves timestamps', async () => {
   const gpx = gpxForRun({ note: '<fast>&', points: [{ latitude: 40, longitude: -70, timestamp: Date.UTC(2026, 0, 1) }] });
   assert.doesNotMatch(gpx, /fast/); assert.match(gpx, /Day One run/); assert.match(gpx, /2026-01-01T00:00:00.000Z/);
 });
+
+test('GPX keeps paused route sections apart', async () => {
+  const { gpxForRun } = await import('../server/index.mjs');
+  const points = [
+    { latitude: 40, longitude: -70, timestamp: 1000, breakAfter: true },
+    { latitude: 41, longitude: -71, timestamp: 2000 },
+  ];
+  assert.equal((gpxForRun({ points }).match(/<trkseg>/g) || []).length, 2);
+});
