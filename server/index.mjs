@@ -5,9 +5,8 @@ const PROVIDERS = {
   strava: { auth: 'https://www.strava.com/oauth/authorize', token: 'https://www.strava.com/oauth/token', scope: 'activity:write' },
   whoop: { auth: 'https://api.prod.whoop.com/oauth/oauth2/auth', token: 'https://api.prod.whoop.com/oauth/oauth2/token', scope: 'read:recovery offline' },
 };
-const pending = new Map();
-const tickets = new Map();
 const expire = entries => { for (const [key, value] of entries) if (Date.now() - value.at > 300000) entries.delete(key); };
+const providerCount = (entries, provider) => [...entries.values()].filter(entry => entry.provider === provider).length;
 const json = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
 const redirect = (res, url) => { res.writeHead(302, { location: url, 'cache-control': 'no-store' }); res.end(); };
 const fail = (res, status, message) => json(res, status, { error: message });
@@ -29,6 +28,8 @@ export const gpxForRun = run => {
 };
 
 export function createApp(env = process.env) {
+  const pending = new Map();
+  const tickets = new Map();
   const publicUrl = env.PUBLIC_URL?.replace(/\/$/, '');
   if (!publicUrl) throw new Error('PUBLIC_URL must be set to the public HTTPS URL of this service');
   if (!publicUrl.startsWith('https://') && !/^http:\/\/localhost(:\d+)?$/.test(publicUrl)) throw new Error('PUBLIC_URL must use HTTPS outside localhost');
@@ -47,7 +48,7 @@ export function createApp(env = process.env) {
           const challenge = url.searchParams.get('challenge');
           if (!challenge || !/^[a-f0-9]{64}$/.test(challenge)) return fail(res, 400, 'Invalid PKCE challenge');
           expire(pending); expire(tickets);
-          if (pending.size >= 1024) return fail(res, 429, 'Too many pending authorizations');
+          if (providerCount(pending, provider) >= 5) return fail(res, 429, 'Too many pending authorizations');
           const state = randomBytes(24).toString('hex');
           pending.set(state, { provider, challenge, at: Date.now() });
           const auth = new URL(PROVIDERS[provider].auth);
@@ -69,8 +70,9 @@ export function createApp(env = process.env) {
         if (url.searchParams.get('error') || !url.searchParams.get('code')) { destination.searchParams.set('error', 'Authorization was declined'); return redirect(res, destination.toString()); }
         const token = await tokenRequest(provider, { client_id: clientId, client_secret: secret, code: url.searchParams.get('code'), grant_type: 'authorization_code', redirect_uri: `${publicUrl}/oauth/${provider}/callback` });
         const ticket = randomBytes(32).toString('hex');
-        if (tickets.size >= 1024) return fail(res, 429, 'Too many pending authorizations');
-        tickets.set(ticket, { token, challenge: entry.challenge, at: Date.now() });
+        expire(tickets);
+        if (providerCount(tickets, provider) >= 5) return fail(res, 429, 'Too many pending authorizations');
+        tickets.set(ticket, { provider, token, challenge: entry.challenge, at: Date.now() });
         destination.searchParams.set('ticket', ticket);
         return redirect(res, destination.toString());
       }

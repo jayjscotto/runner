@@ -2,9 +2,9 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const { createServer } = require('node:http');
-async function setup() {
+async function setup(extraEnv = {}) {
   const { createApp, gpxForRun } = await import('../server/index.mjs');
-  const server = createServer(createApp({ PUBLIC_URL: 'http://localhost:8787', STRAVA_CLIENT_ID: 'test', STRAVA_CLIENT_SECRET: 'test' }));
+  const server = createServer(createApp({ PUBLIC_URL: 'http://localhost:8787', STRAVA_CLIENT_ID: 'test', STRAVA_CLIENT_SECRET: 'test', ...extraEnv }));
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   return { server, url: `http://127.0.0.1:${server.address().port}`, gpxForRun };
 }
@@ -44,4 +44,16 @@ test('GPX keeps paused route sections apart', async () => {
     { latitude: 41, longitude: -71, timestamp: 2000 },
   ];
   assert.equal((gpxForRun({ points }).match(/<trkseg>/g) || []).length, 2);
+});
+
+test('OAuth connection capacity is five per provider', async () => {
+  const { server, url } = await setup({ WHOOP_CLIENT_ID: 'test', WHOOP_CLIENT_SECRET: 'test' });
+  try {
+    const challenge = createHash('sha256').update('verifier').digest('hex');
+    for (let i = 0; i < 5; i++) {
+      assert.equal((await fetch(`${url}/oauth/strava/start?challenge=${challenge}`, { redirect: 'manual' })).status, 302);
+    }
+    assert.equal((await fetch(`${url}/oauth/strava/start?challenge=${challenge}`, { redirect: 'manual' })).status, 429);
+    assert.equal((await fetch(`${url}/oauth/whoop/start?challenge=${challenge}`, { redirect: 'manual' })).status, 302);
+  } finally { server.close(); }
 });
