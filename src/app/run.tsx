@@ -53,6 +53,7 @@ export default function RunScreen() {
   async function finish() {
     if (!run) return;
     const finishedAt = Date.now();
+    const elapsedAtFinish = elapsed(run, finishedAt);
     setBusy(true);
     try {
       if (!run.pausedAt) {
@@ -63,7 +64,7 @@ export default function RunScreen() {
       }
       if (await Location.hasStartedLocationUpdatesAsync(TRACK_TASK)) await Location.stopLocationUpdatesAsync(TRACK_TASK);
       watcher.current?.remove(); watcher.current = null; setTrackingMode(null);
-      await finishRun(note, finishedAt); setNote(''); await refresh(); router.push('/history');
+      await finishRun(note, finishedAt, elapsedAtFinish); setNote(''); await refresh(); router.push('/history');
     } catch (error) { Alert.alert('Could not save run', error instanceof Error ? error.message : 'Please try again.'); }
     finally { setBusy(false); }
   }
@@ -75,7 +76,7 @@ export default function RunScreen() {
       <View style={s.stats}><Stat label="DURATION" value={clock(seconds)} /><Stat label="PACE / MI" value={pace(run.distanceMeters, seconds)} /></View>
       <View style={s.stats}><Stat label="SPEED" value={speed} unit="MPH" /><Stat label="GPS POINTS" value={String(run.points.length)} /></View>
       <Card style={{ marginTop: 25 }}><Label>LAST GPS FIX</Label><Text style={s.coords}>{run.points.length ? `${run.points[run.points.length - 1].latitude.toFixed(5)}, ${run.points[run.points.length - 1].longitude.toFixed(5)}` : 'Finding your location...'}</Text><Text style={s.tip}>Distance and pace update as you move. Mile alerts appear when notifications are allowed.</Text></Card>
-      <View style={{ height: 20 }} /><Action title={run.pausedAt ? 'RESUME RUN' : 'PAUSE RUN'} icon={run.pausedAt ? 'play' : 'pause'} onPress={togglePause} secondary />
+      <View style={{ height: 20 }} /><Action title={run.pausedAt ? 'RESUME RUN' : 'PAUSE RUN'} icon={run.pausedAt ? 'play' : 'pause'} onPress={togglePause} disabled={busy} secondary />
       <Text style={s.noteLabel}>HOW DID IT FEEL? <Text style={{ color: C.muted }}>OPTIONAL</Text></Text><TextInput style={s.note} placeholder="A little note to future you..." placeholderTextColor={C.muted} multiline value={note} onChangeText={setNote} maxLength={500} accessibilityLabel="Run journal note" />
       <Action title="FINISH & SAVE RUN" icon="checkmark" onPress={finish} disabled={busy} />
       <Text style={s.hint}>Runs under 1 mile are saved, but don’t count toward the streak.</Text>
