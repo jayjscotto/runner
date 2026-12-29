@@ -31,8 +31,8 @@ test('OAuth start uses fixed callback, restricted scope, unpredictable state', a
     assert.ok(destination.searchParams.get('state').length > 40);
   } finally { server.close(); }
 });
-test('GPX escapes journal text and preserves timestamps', async () => {
+test('GPX never shares journal text and preserves timestamps', async () => {
   const { gpxForRun } = await setup().then(value => { value.server.close(); return value; });
   const gpx = gpxForRun({ note: '<fast>&', points: [{ latitude: 40, longitude: -70, timestamp: Date.UTC(2026, 0, 1) }] });
-  assert.match(gpx, /&lt;fast&gt;&amp;/); assert.match(gpx, /2026-01-01T00:00:00.000Z/);
+  assert.doesNotMatch(gpx, /fast/); assert.match(gpx, /Day One run/); assert.match(gpx, /2026-01-01T00:00:00.000Z/);
 });
