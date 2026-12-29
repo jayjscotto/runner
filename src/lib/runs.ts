@@ -11,6 +11,11 @@ const ACTIVE_KEY = 'runner.active.v1';
 const HISTORY_KEY = 'runner.history.v1';
 
 let updateQueue: Promise<unknown> = Promise.resolve();
+function enqueue<T>(job: () => Promise<T>): Promise<T> {
+  const result = updateQueue.then(job);
+  updateQueue = result.catch(() => undefined);
+  return result;
+}
 export async function getActive(): Promise<Run | null> {
   const raw = await AsyncStorage.getItem(ACTIVE_KEY);
   return raw ? JSON.parse(raw) as Run : null;
@@ -26,17 +31,18 @@ export async function startRun() {
   await AsyncStorage.setItem(ACTIVE_KEY, JSON.stringify(run));
   return run;
 }
-export async function pauseRun(paused: boolean) {
-  await updateQueue;
+export function pauseRun(paused: boolean) {
+  return enqueue(async () => {
   const run = await getActive();
   if (!run) return null;
   if (paused && !run.pausedAt) run.pausedAt = Date.now();
   if (!paused && run.pausedAt) { run.pausedMillis += Date.now() - run.pausedAt; run.pausedAt = undefined; }
   await AsyncStorage.setItem(ACTIVE_KEY, JSON.stringify(run));
   return run;
+  });
 }
-export async function finishRun(note: string) {
-  await updateQueue;
+export function finishRun(note: string) {
+  return enqueue(async () => {
   const run = await getActive();
   if (!run) throw new Error('No run in progress');
   run.elapsedSeconds = elapsed(run);
@@ -45,13 +51,16 @@ export async function finishRun(note: string) {
   await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify([run, ...history]));
   await AsyncStorage.removeItem(ACTIVE_KEY);
   return run;
+  });
 }
-export async function updateRun(updated: Run) {
+export function updateRun(updated: Run) {
+  return enqueue(async () => {
   const history = await getHistory();
   await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(history.map(run => run.id === updated.id ? updated : run)));
+  });
 }
 export function recordLocations(locations: Location.LocationObject[]) {
-  const job = updateQueue.then(async () => {
+  return enqueue(async () => {
     let run = await getActive();
     if (!run || run.pausedAt) return;
     const crossed: number[] = [];
@@ -66,8 +75,6 @@ export function recordLocations(locations: Location.LocationObject[]) {
       } catch { /* Notifications may be disabled; tracking must continue. */ }
     }
   });
-  updateQueue = job.catch(() => undefined);
-  return job;
 }
 
 TaskManager.defineTask(TRACK_TASK, async ({ data, error }) => {
