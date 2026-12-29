@@ -6,6 +6,12 @@ import { Run, updateRun } from './runs';
 export type Provider = 'strava' | 'whoop';
 type Token = { access_token: string; refresh_token?: string; expires_at?: number; expires_in?: number; savedAt?: number };
 const base = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
+let tokenQueue: Promise<unknown> = Promise.resolve();
+function withTokenLock<T>(job: () => Promise<T>): Promise<T> {
+  const result = tokenQueue.then(job);
+  tokenQueue = result.catch(() => undefined);
+  return result;
+}
 export const configured = !!base;
 const api = async (path: string, data?: object) => {
   if (!base) throw new Error('Set EXPO_PUBLIC_API_URL to your HTTPS OAuth service address.');
@@ -19,8 +25,8 @@ export async function getToken(provider: Provider): Promise<Token | null> {
   const raw = await SecureStore.getItemAsync(`dayone.${provider}`);
   return raw ? JSON.parse(raw) as Token : null;
 }
-export async function disconnect(provider: Provider) { await SecureStore.deleteItemAsync(`dayone.${provider}`); }
-async function store(provider: Provider, token: Token) { await SecureStore.setItemAsync(`dayone.${provider}`, JSON.stringify({ ...token, savedAt: Date.now() })); }
+export async function disconnect(provider: Provider) { await withTokenLock(() => SecureStore.deleteItemAsync(`dayone.${provider}`)); }
+async function store(provider: Provider, token: Token) { await withTokenLock(() => SecureStore.setItemAsync(`dayone.${provider}`, JSON.stringify({ ...token, savedAt: Date.now() }))); }
 export async function connect(provider: Provider) {
   if (!base) throw new Error('The OAuth service has not been configured.');
   const verifier = Array.from(Crypto.getRandomBytes(32), b => b.toString(16).padStart(2, '0')).join('');
@@ -36,15 +42,17 @@ export async function connect(provider: Provider) {
   return true;
 }
 async function access(provider: Provider) {
+  return withTokenLock(async () => {
   let token = await getToken(provider);
   if (!token) throw new Error(`Connect ${provider.toUpperCase()} first.`);
   const expiresAt = token.expires_at || ((token.savedAt || 0) / 1000 + (token.expires_in || 0));
   if (expiresAt && expiresAt < Date.now() / 1000 + 120) {
     if (!token.refresh_token) throw new Error('Connection expired. Reconnect to continue.');
     token = await api(`/oauth/${provider}/refresh`, { refresh_token: token.refresh_token });
-    await store(provider, token!);
+    await SecureStore.setItemAsync(`dayone.${provider}`, JSON.stringify({ ...token, savedAt: Date.now() }));
   }
   return token!.access_token;
+  });
 }
 export async function getRecovery(): Promise<number | null> {
   const response = await api('/whoop/recovery', { access_token: await access('whoop') });
