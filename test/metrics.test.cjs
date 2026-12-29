@@ -1,0 +1,29 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const { mkdtempSync, readFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const output = mkdtempSync(join(tmpdir(), 'runner-metrics-'));
+execFileSync('node_modules/.bin/tsc', ['src/lib/metrics.ts', '--target', 'es2022', '--module', 'commonjs', '--outDir', output, '--skipLibCheck'], { cwd: join(__dirname, '..') });
+const { addPoint, MILE, miles, pace, streaks } = require(join(output, 'metrics.js'));
+const run = (date, distanceMeters = MILE) => ({ startedAt: `${date}T12:00:00`, distanceMeters });
+test('streak starts today or yesterday and counts each day once', () => {
+  const days = [run('2026-12-27'), run('2026-12-28'), run('2026-12-28'), run('2026-12-29', 500)];
+  assert.deepEqual(streaks(days, new Date('2026-12-29T13:00:00')), { current: 2, best: 2, todayDone: false, totalDays: 2 });
+  assert.equal(streaks([...days, run('2026-12-29')], new Date('2026-12-29T13:00:00')).current, 3);
+});
+test('pace and distance', () => { assert.equal(miles(MILE), 1); assert.equal(pace(MILE, 505), '8:25'); assert.equal(pace(0, 100), '—'); });
+test('GPS discards inaccurate and implausible fixes', () => {
+  const base = { points: [], distanceMeters: 0 };
+  const fix = (lat, time, accuracy = 5) => ({ latitude: lat, longitude: 0, timestamp: time, accuracy });
+  const first = addPoint(base, fix(0, 1000)).run;
+  assert.equal(addPoint(first, fix(.01, 2000)).run.distanceMeters, 0);
+  assert.equal(addPoint(first, fix(.001, 200000, 60)).run.distanceMeters, 0);
+  assert.ok(addPoint(first, fix(.001, 200000)).run.distanceMeters > 100);
+});
+test('GPS crosses a mile once', () => {
+  const base = { points: [{ latitude: 0, longitude: 0, timestamp: 1000, accuracy: 5 }], distanceMeters: 1590 };
+  const result = addPoint(base, { latitude: .0003, longitude: 0, timestamp: 21000, accuracy: 5 });
+  assert.deepEqual(result.crossed, [1]);
+});
