@@ -6,7 +6,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const output = mkdtempSync(join(tmpdir(), 'runner-metrics-'));
 execFileSync('node_modules/.bin/tsc', ['--ignoreConfig', 'src/lib/metrics.ts', '--target', 'es2022', '--module', 'commonjs', '--outDir', output, '--skipLibCheck'], { cwd: join(__dirname, '..') });
-const { addPoint, MILE, miles, pace, streaks } = require(join(output, 'metrics.js'));
+const { addPoint, elapsed, MILE, miles, pace, streaks } = require(join(output, 'metrics.js'));
 const run = (date, distanceMeters = MILE) => ({ startedAt: `${date}T12:00:00`, distanceMeters });
 test('streak starts today or yesterday and counts each day once', () => {
   const days = [run('2026-12-27'), run('2026-12-28'), run('2026-12-28'), run('2026-12-29', 500)];
@@ -33,4 +33,12 @@ test('resume starts a new segment without adding paused movement', () => {
   const next = addPoint(base, { latitude: .01, longitude: 0, timestamp: 200000, accuracy: 5 });
   assert.equal(next.run.distanceMeters, 100);
   assert.equal(next.run.points.length, 2);
+});
+
+test('saved duration uses the finish tap, not the final GPS wait', () => {
+  const startedAt = '2026-12-29T12:00:00.000Z';
+  const finishedAt = Date.parse(startedAt) + 600000;
+  assert.equal(elapsed({ startedAt, pausedMillis: 0 }, finishedAt), 600);
+  assert.equal(elapsed({ startedAt, pausedMillis: 60000, pausedAt: finishedAt - 10000 }, finishedAt), 530);
+  assert.equal(pace(MILE, 600), '10:00');
 });

@@ -41,12 +41,12 @@ export function pauseRun(paused: boolean) {
   return run;
   });
 }
-export function finishRun(note: string) {
+export function finishRun(note: string, finishedAt: number) {
   return enqueue(async () => {
   const run = await getActive();
   if (!run) throw new Error('No run in progress');
-  run.elapsedSeconds = elapsed(run);
-  run.endedAt = new Date().toISOString(); run.note = note.trim();
+  run.elapsedSeconds = elapsed(run, finishedAt);
+  run.endedAt = new Date(finishedAt).toISOString(); run.note = note.trim();
   const history = await getHistory();
   await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify([run, ...history]));
   await AsyncStorage.removeItem(ACTIVE_KEY);

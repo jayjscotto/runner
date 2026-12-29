@@ -52,6 +52,7 @@ export default function RunScreen() {
   async function togglePause() { if (!run) return; await pauseRun(!run.pausedAt); await refresh(); }
   async function finish() {
     if (!run) return;
+    const finishedAt = Date.now();
     setBusy(true);
     try {
       if (!run.pausedAt) {
@@ -62,7 +63,7 @@ export default function RunScreen() {
       }
       if (await Location.hasStartedLocationUpdatesAsync(TRACK_TASK)) await Location.stopLocationUpdatesAsync(TRACK_TASK);
       watcher.current?.remove(); watcher.current = null; setTrackingMode(null);
-      await finishRun(note); setNote(''); await refresh(); router.push('/history');
+      await finishRun(note, finishedAt); setNote(''); await refresh(); router.push('/history');
     } catch (error) { Alert.alert('Could not save run', error instanceof Error ? error.message : 'Please try again.'); }
     finally { setBusy(false); }
   }
