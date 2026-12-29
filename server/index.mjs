@@ -7,6 +7,7 @@ const PROVIDERS = {
 };
 const pending = new Map();
 const tickets = new Map();
+const expire = entries => { for (const [key, value] of entries) if (Date.now() - value.at > 300000) entries.delete(key); };
 const json = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
 const redirect = (res, url) => { res.writeHead(302, { location: url, 'cache-control': 'no-store' }); res.end(); };
 const fail = (res, status, message) => json(res, status, { error: message });
@@ -38,6 +39,8 @@ export function createApp(env = process.env) {
         if (action === 'start') {
           const challenge = url.searchParams.get('challenge');
           if (!challenge || !/^[a-f0-9]{64}$/.test(challenge)) return fail(res, 400, 'Invalid PKCE challenge');
+          expire(pending); expire(tickets);
+          if (pending.size >= 1024) return fail(res, 429, 'Too many pending authorizations');
           const state = randomBytes(24).toString('hex');
           pending.set(state, { provider, challenge, at: Date.now() });
           const auth = new URL(PROVIDERS[provider].auth);
@@ -50,6 +53,7 @@ export function createApp(env = process.env) {
           return redirect(res, auth.toString());
         }
         const state = url.searchParams.get('state');
+        expire(pending);
         const entry = pending.get(state);
         pending.delete(state);
         if (!entry || entry.provider !== provider || Date.now() - entry.at > 300000) return fail(res, 400, 'Invalid or expired authorization state');
@@ -58,12 +62,14 @@ export function createApp(env = process.env) {
         if (url.searchParams.get('error') || !url.searchParams.get('code')) { destination.searchParams.set('error', 'Authorization was declined'); return redirect(res, destination.toString()); }
         const token = await tokenRequest(provider, { client_id: clientId, client_secret: secret, code: url.searchParams.get('code'), grant_type: 'authorization_code', redirect_uri: `${publicUrl}/oauth/${provider}/callback` });
         const ticket = randomBytes(32).toString('hex');
+        if (tickets.size >= 1024) return fail(res, 429, 'Too many pending authorizations');
         tickets.set(ticket, { token, challenge: entry.challenge, at: Date.now() });
         destination.searchParams.set('ticket', ticket);
         return redirect(res, destination.toString());
       }
       if (req.method === 'POST' && url.pathname === '/oauth/redeem') {
         const { ticket, verifier } = await body(req);
+        expire(tickets);
         const entry = tickets.get(ticket); tickets.delete(ticket);
         if (!entry || Date.now() - entry.at > 300000 || typeof verifier !== 'string') return fail(res, 400, 'Invalid or expired ticket');
         const digest = createHash('sha256').update(verifier).digest('hex');
